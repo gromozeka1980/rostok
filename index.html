@@ -1,0 +1,780 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Росток: L-системы руками</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&family=JetBrains+Mono:wght@500&family=Unbounded:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#ecf4f3; --muted:rgba(236,244,243,.62); --panel:rgba(255,255,255,.06); --line:rgba(255,255,255,.12);
+  --field:rgba(255,255,255,.1); --accent:#ffd76a; --on-accent:#1b2430; --page:#06111c;
+}
+body[data-ui=light]{
+  --ink:#2c2418; --muted:rgba(44,36,24,.66); --panel:rgba(255,255,255,.4); --line:rgba(44,36,24,.17); --field:rgba(44,36,24,.09);
+}
+*{box-sizing:border-box;scrollbar-color:var(--line) transparent}
+html,body{height:100%;margin:0}
+body{background:var(--page);color:var(--ink);font:15px/1.45 'Golos Text',system-ui,sans-serif;transition:background .5s,color .3s;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1,h2,p{margin:0}
+
+#app{display:grid;grid-template-columns:372px minmax(0,1fr) 264px;grid-template-rows:minmax(0,1fr) auto;
+  grid-template-areas:"left stage right" "left gallery right";gap:12px;padding:12px;height:100dvh}
+#left{grid-area:left} #stage{grid-area:stage} #right{grid-area:right} #gallery{grid-area:gallery}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:24px;padding:16px;overflow:auto;scrollbar-width:thin}
+
+/* ——— левая колонка: правила ——— */
+.brand h1{font:700 26px/1 'Unbounded',sans-serif;letter-spacing:-.02em}
+.brand p{color:var(--muted);margin-top:6px}
+#tabs{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 12px}
+.tab{width:56px;height:68px;border-radius:16px;border:1.5px solid transparent;background:var(--field);padding:4px 0 0;
+  display:flex;flex-direction:column;align-items:center;font-size:12px;font-weight:600;color:var(--muted)}
+.tab svg{width:40px;height:40px}
+.tab svg line{stroke-width:2.2;vector-effect:non-scaling-stroke;stroke-linecap:round}
+.tab.on{border-color:var(--kc);background:color-mix(in srgb,var(--kc) 18%,transparent);color:var(--ink)}
+.tab.add{justify-content:center;padding:0;font-size:24px;font-weight:400;background:none;border:1.5px dashed var(--line)}
+#edTitle{min-height:44px}
+.k{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--kc);color:#14212b;font-weight:700;font-size:13px}
+.link{background:none;border:0;padding:0;color:var(--muted);text-decoration:underline;text-underline-offset:3px;font-size:13px}
+.link:hover{color:var(--ink)}
+.edwrap{position:relative;margin-top:8px}
+#ed{display:block;width:100%;aspect-ratio:1;border-radius:20px;touch-action:none;user-select:none;
+  background:radial-gradient(circle at 50% 60%,var(--field),transparent 75%);border:1px solid var(--line)}
+#ed line,#ed path,#ed circle{vector-effect:non-scaling-stroke}
+#ed line,#ed path{stroke-linecap:round;stroke-linejoin:round;fill:none}
+#ed .ground{stroke:var(--muted);stroke-width:1.5;stroke-dasharray:1 6}
+#ed .ghost{stroke-width:13;opacity:.2}
+#ed .seg{stroke-width:5;pointer-events:none}
+#ed .selring{stroke:var(--ink);stroke-width:11;pointer-events:none}
+#ed .hit{stroke:transparent;stroke-width:20;cursor:grab}
+#ed .pre{stroke-width:5;stroke-dasharray:2 8}
+#ed .spoke{fill:var(--muted);pointer-events:none}
+#ed .exit{stroke:var(--ink);stroke-width:2;stroke-dasharray:none;opacity:.8;pointer-events:none}
+#ed .xhit{fill:transparent;cursor:grab}
+#ed .nhit{fill:transparent;cursor:crosshair}
+#ed .node{fill:var(--page);stroke:var(--ink);stroke-width:1.8;pointer-events:none;transition:fill .12s}
+#ed .nhit:hover + .node{fill:var(--accent)}
+#edHint{position:absolute;left:16px;right:16px;bottom:12px;text-align:center;font-size:13px;color:var(--muted);pointer-events:none}
+#chips{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;min-height:38px}
+#chips .lbl{color:var(--muted);font-size:13px;margin-right:2px}
+.chip{width:32px;height:32px;border-radius:50%;border:0;background:var(--kc);color:#14212b;font-weight:700;opacity:.5}
+.chip.on{opacity:1;box-shadow:0 0 0 2px var(--page),0 0 0 4px var(--kc)}
+.chip.add{background:none;border:1.5px dashed var(--line);color:var(--muted);opacity:1;font-weight:400;font-size:18px;line-height:1}
+#chips .sp{flex:1}
+.mini{background:var(--field);border:0;border-radius:999px;padding:6px 12px;font-size:13px}
+.mini:hover{background:var(--line)}
+.howto{color:var(--muted);font-size:13px;margin-top:12px}
+details{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+summary{cursor:pointer;font-weight:500}
+#codeRows label{display:flex;align-items:center;gap:8px;margin-top:8px}
+#codeRows span{width:54px;flex:none;font:500 13px 'JetBrains Mono',monospace;color:var(--kc)}
+#codeRows input{flex:1;min-width:0;font:500 13px 'JetBrains Mono',monospace;color:var(--ink);background:var(--field);
+  border:1px solid transparent;border-radius:10px;padding:8px 10px}
+#codeRows input:focus{outline:0;border-color:var(--accent)}
+.legend{color:var(--muted);font-size:12.5px;margin-top:10px}
+
+/* ——— сцена ——— */
+#stage{position:relative;border-radius:28px;overflow:hidden;min-height:0;border:1px solid var(--line)}
+#cv{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+#cv:active{cursor:grabbing}
+.topbar{position:absolute;top:14px;right:14px;left:14px;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;pointer-events:none}
+.btn{pointer-events:auto;background:color-mix(in srgb,var(--page) 60%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  border:1px solid var(--line);border-radius:999px;padding:8px 15px}
+.btn:hover{border-color:var(--ink)}
+.btn.primary{background:var(--accent);color:var(--on-accent);border-color:transparent;font-weight:600}
+.btn.primary:hover{filter:brightness(1.08)}
+.scrub{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:7px;max-width:calc(100% - 24px)}
+.pips{display:flex;align-items:center;gap:3px;padding:5px 8px;border-radius:999px;border:1px solid var(--line);
+  background:color-mix(in srgb,var(--page) 60%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.pip{width:22px;height:26px;border:0;background:none;padding:0;display:grid;place-items:center}
+.pip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--line);transition:all .15s}
+.pip.past::before{background:color-mix(in srgb,var(--accent) 60%,transparent)}
+.pip.on::before{width:16px;height:16px;background:var(--accent)}
+.pip:hover::before{background:var(--ink)}
+.step{border:0;background:none;font-size:20px;line-height:1;width:26px;height:26px;border-radius:50%}
+.step:hover{background:var(--field)}
+#info{font-size:13px;color:var(--ink);opacity:.8;font-variant-numeric:tabular-nums;text-shadow:0 0 8px var(--page);white-space:nowrap}
+#toast{position:absolute;left:50%;top:64px;transform:translateX(-50%);background:var(--ink);color:var(--page);padding:8px 16px;border-radius:999px;
+  font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap}
+#toast.on{opacity:1}
+
+/* ——— галерея ——— */
+#gallery{display:flex;gap:10px;overflow-x:auto;padding:2px;scrollbar-width:thin}
+.card{flex:none;width:116px;padding:0;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:var(--panel);text-align:left}
+.card:hover{border-color:var(--ink)}
+.card canvas{display:block;width:116px;height:80px}
+.card span{display:block;font-size:12.5px;padding:5px 9px 7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ——— правая колонка: характер ——— */
+#right h2{font:500 13px 'Unbounded',sans-serif;margin:20px 0 10px}
+#right h2:first-child{margin-top:2px}
+.dialrow{display:flex;align-items:center;gap:6px}
+#dial{width:138px;flex:none;touch-action:none;cursor:grab;border-radius:16px}
+#dial .track{fill:none;stroke:var(--line);stroke-width:1.5}
+#dial .arc{fill:none;stroke:var(--accent);stroke-width:3;stroke-linecap:round}
+#dial .arm{stroke:var(--ink);stroke-width:3;stroke-linecap:round}
+#dial .knob{fill:var(--accent);stroke:var(--page);stroke-width:2}
+.deg{display:flex;align-items:baseline;font:500 22px 'Unbounded',sans-serif}
+.deg input{width:74px;font:inherit;color:var(--ink);background:none;border:0;border-bottom:1.5px solid var(--line);padding:2px 0;text-align:right;-moz-appearance:textfield}
+.deg input::-webkit-inner-spin-button{display:none}
+.deg input:focus{outline:0;border-color:var(--accent)}
+.row{display:block;margin-top:10px}
+.row > span{display:flex;justify-content:space-between;align-items:baseline;font-size:14px}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:24px;background:none;margin:0;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:var(--field)}
+input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:var(--field)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-7px;border-radius:50%;border:0;background:var(--accent);
+  box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 22%,transparent)}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;border:0;background:var(--accent)}
+.pick{display:flex;background:var(--field);border-radius:12px;padding:3px;margin-top:10px}
+.pick button{flex:1;border:0;background:none;color:var(--muted);padding:6px 2px;border-radius:9px;font-size:13px}
+.pick button.on{background:var(--ink);color:var(--page)}
+#pals{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.pal{border:0;padding:0;background:none;font-size:12px;color:var(--muted);text-align:center}
+.pal i{display:block;height:34px;border-radius:12px;margin-bottom:4px;border:1px solid var(--line)}
+.pal.on{color:var(--ink)} .pal.on i{box-shadow:0 0 0 2px var(--page),0 0 0 4px var(--accent)}
+
+@media (max-width:1080px){
+  #app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;grid-template-areas:"stage" "gallery" "left" "right";height:auto}
+  #stage{height:64vh;min-height:380px}
+  .panel{overflow:visible}
+  #ed{max-width:440px;margin:0 auto}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="left" class="panel">
+    <div class="brand">
+      <h1>Росток</h1>
+      <p>Нарисуйте правило, и из него вырастет узор.</p>
+    </div>
+    <div id="tabs"></div>
+    <p id="edTitle"></p>
+    <div class="edwrap">
+      <svg id="ed" aria-label="Редактор правила"></svg>
+      <div id="edHint"></div>
+    </div>
+    <div id="chips"></div>
+    <p class="howto">Тяните от кружка, чтобы вырос новый отрезок. Тяните сам отрезок, чтобы повернуть его. Нажмите на отрезок, чтобы перекрасить или удалить. Стрелка на конце показывает, куда рисунок продолжится дальше.</p>
+    <details id="code">
+      <summary>Правила текстом</summary>
+      <div id="codeRows"></div>
+      <p class="legend">Буквы A–F рисуют отрезки. Плюс и минус поворачивают на угол. В квадратных скобках ветка, после неё рисунок возвращается назад.</p>
+    </details>
+  </aside>
+
+  <main id="stage">
+    <canvas id="cv" aria-label="Узор"></canvas>
+    <div class="topbar">
+      <button class="btn primary" id="bSurprise">Удиви меня</button>
+      <button class="btn" id="bGrow" title="Показать рост заново">Вырастить</button>
+      <button class="btn" id="bUndo" title="Ctrl+Z">Отменить</button>
+      <button class="btn" id="bPng" title="Сохранить картинку">PNG</button>
+      <button class="btn" id="bLink" title="Скопировать ссылку на этот узор">Ссылка</button>
+    </div>
+    <div id="toast" role="status"></div>
+    <div class="scrub">
+      <div class="pips"><button class="step" id="gPrev" aria-label="Шаг назад">‹</button><span id="pips" style="display:contents"></span><button class="step" id="gNext" aria-label="Шаг вперёд">›</button></div>
+      <div id="info"></div>
+    </div>
+  </main>
+
+  <div id="gallery" aria-label="Готовые узоры"></div>
+
+  <aside id="right" class="panel">
+    <h2>Угол поворота</h2>
+    <div class="dialrow">
+      <svg id="dial" viewBox="-60 -62 120 112" tabindex="0" role="slider" aria-label="Угол поворота" aria-valuemin="1" aria-valuemax="180"></svg>
+      <label class="deg"><input id="angleNum" type="number" min="1" max="180" step="0.1" data-key="angle" aria-label="Угол в градусах"><span>°</span></label>
+    </div>
+
+    <h2>Характер</h2>
+    <label class="row"><span>Живость <button class="link" id="reseed" type="button">другой случай</button></span>
+      <input type="range" min="0" max="1" step="0.01" data-key="jitter"></label>
+    <label class="row"><span>Ветер</span><input type="range" min="0" max="1" step="0.01" data-key="wind"></label>
+
+    <h2>Линия</h2>
+    <label class="row"><span>Толщина</span><input type="range" min="0.4" max="5" step="0.1" data-key="width"></label>
+    <label class="row"><span>Толстый ствол</span><input type="range" min="0" max="1" step="0.01" data-key="taper"></label>
+    <div class="row"><span>На кончиках веток</span></div>
+    <div class="pick" data-set="tips" style="margin-top:6px">
+      <button data-val="0">ничего</button><button data-val="1">огоньки</button><button data-val="2">листья</button>
+    </div>
+
+    <h2>Цвет</h2>
+    <div class="pick" data-set="color" aria-label="Как красить">
+      <button data-val="path">вдоль пути</button><button data-val="root">от корня</button><button data-val="kind">по виду</button>
+    </div>
+    <div id="pals"></div>
+  </aside>
+</div>
+
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const rad = d => d * Math.PI / 180;
+const KINDS = 'ABCDEF';
+const KCOL = {A:'#2fc4ac', B:'#f5a93d', C:'#f0638f', D:'#9a87f7', E:'#8bcb48', F:'#4aa9f4'};
+const KC = [...KINDS].map(k => KCOL[k]);
+const MAXGEN = 16, SEG_CAP = 200000, SYM_CAP = 2500000, WIND_CAP = 40000;
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const PAL = {
+  lumen:     {name:'Свечение', bg:['#12314a','#06111c'], stops:['#27e6c4','#46a8ff','#a878ff','#ff74b8','#ffd76a'], tip:'#fff1b8', leaf:'#7dffb0', glow:1, accent:'#ffd76a'},
+  moss:      {name:'Мох',      bg:['#1b3324','#07120c'], stops:['#8a5a2b','#4c8f3f','#93d653','#eeff9a'], tip:'#fff7b0', leaf:'#a6e85c', glow:1, accent:'#b9ee6a'},
+  sakura:    {name:'Сакура',   bg:['#3a1c33','#120813'], stops:['#7b4a3a','#b8617a','#ff9cc8','#ffe6f1'], tip:'#ffd0e6', leaf:'#ff9cc8', glow:1, accent:'#ff9cc8'},
+  ember:     {name:'Угли',     bg:['#3a160c','#0e0503'], stops:['#ff3b2f','#ff8a1e','#ffd03b','#fff4c9'], tip:'#fff4c9', leaf:'#ffb23b', glow:1, accent:'#ffb03b'},
+  blueprint: {name:'Чертёж',   bg:['#2360a8','#143f78'], stops:['#ffffff','#d6eaff','#a9d4ff'], tip:'#ffffff', leaf:'#d6eaff', glow:0, accent:'#ffe27a'},
+  herbarium: {name:'Гербарий', bg:['#f6eedb','#e4d5b0'], stops:['#3d2b1c','#40602b','#628f36','#9db247'], tip:'#c2553f', leaf:'#5f8f35', glow:0, light:1, accent:'#3f6b2a', on:'#fff'},
+};
+
+const DEF = {axiom:'A', rules:{A:'A'}, angle:25, gen:4, jitter:0, wind:0, width:1.5, taper:0, tips:0, color:'path', pal:'lumen', seed:1};
+const PRESETS = [
+  {name:'Куст', rules:{A:'AA-[-A+A+A]+[+A-A-A]'}, angle:22.5, gen:4, color:'root', taper:.7, tips:1, jitter:.15, wind:.4, width:1.3},
+  {name:'Дерево', rules:{A:'B+[[A]-A]-B[-BA]+A', B:'BB'}, angle:25, gen:6, pal:'moss', color:'root', taper:.9, tips:2, jitter:.25, wind:.5, width:1.1},
+  {name:'Сакура', rules:{A:'A[+A]A[-A][A]'}, angle:20, gen:5, pal:'sakura', color:'root', taper:.8, tips:1, jitter:.3, wind:.4, width:1.2},
+  {name:'Травинка', rules:{A:'B[+A]B[-A]+A', B:'BB'}, angle:20, gen:7, pal:'herbarium', color:'root', taper:.6, jitter:.1, wind:.3, width:1.2},
+  {name:'Деревце', rules:{A:'B[+A][-A]', B:'BB'}, angle:28, gen:9, pal:'ember', color:'root', taper:.8, tips:1, jitter:.35, wind:.5, width:1.2},
+  {name:'Водоросль', rules:{A:'A[+A]A[-A]A'}, angle:25.7, gen:5, wind:.9, jitter:.1, width:1.3},
+  {name:'Снежинка Коха', axiom:'A--A--A', rules:{A:'A+A--A+A'}, angle:60, gen:4, pal:'blueprint', width:1.6},
+  {name:'Дракон', rules:{A:'A+B', B:'A-B'}, angle:90, gen:12, pal:'ember', width:1.6},
+  {name:'Стрела Серпинского', rules:{A:'B-A-B', B:'A+B+A'}, angle:60, gen:7, color:'kind', width:1.6},
+  {name:'Кривая Госпера', rules:{A:'A-B--B+A++AA+B-', B:'+A-BB--B-A++A+B'}, angle:60, gen:4, pal:'sakura', width:1.8},
+  {name:'Кривая Леви', rules:{A:'+A--A+'}, angle:45, gen:12, pal:'moss', width:1.5},
+  {name:'Кристалл', axiom:'A+A+A+A', rules:{A:'AA+A++A+A'}, angle:90, gen:4, pal:'blueprint', width:1.4},
+  {name:'Остров Коха', axiom:'A+A+A+A', rules:{A:'A+A-A-AA+A+A-A'}, angle:90, gen:3, pal:'ember', width:1.6},
+  {name:'Треугольник Серпинского', axiom:'A-B-B', rules:{A:'A-B+A+B-A', B:'BB'}, angle:120, gen:6, pal:'herbarium', color:'kind', width:1.4},
+  {name:'Пентаплексити', axiom:'A++A++A++A++A', rules:{A:'A++A++A+++++A-A++A'}, angle:36, gen:4, width:1.3},
+];
+
+/* ——— состояние ——— */
+const num = (v, lo, hi, d) => { v = +v; return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
+const str = v => String(v ?? '').replace(/[^A-F+\-\[\]]/g, '').slice(0, 200);
+function clean(o) {                       // всё, что пришло извне (ссылка, история), проходит здесь
+  o = o && typeof o === 'object' ? o : {};
+  const rules = {};
+  for (const k of KINDS) if (o.rules && typeof o.rules[k] === 'string') rules[k] = str(o.rules[k]);
+  return {
+    axiom: str(o.axiom ?? 'A'), rules,
+    angle: num(o.angle, 1, 180, 25), gen: num(o.gen, 0, MAXGEN, 4) | 0,
+    jitter: num(o.jitter, 0, 1, 0), wind: num(o.wind, 0, 1, 0), width: num(o.width, .4, 5, 1.5), taper: num(o.taper, 0, 1, 0),
+    tips: num(o.tips, 0, 2, 0) | 0, color: ['path', 'root', 'kind'].includes(o.color) ? o.color : 'path',
+    pal: Object.hasOwn(PAL, o.pal) ? o.pal : 'lumen', seed: num(o.seed, 0, 1e9, 1) | 0,
+  };
+}
+let S;
+try { S = clean(JSON.parse(atob(location.hash.slice(1)))); } catch { S = clean({...DEF, ...PRESETS[0]}); }
+
+/* ——— L-система: развёртка и черепашка ——— */
+const CODE = {'+':6, '-':7, '[':8, ']':9};
+const enc = s => Uint8Array.from(s, c => CODE[c] ?? KINDS.indexOf(c));
+const nseg = a => { let n = 0; for (let i = 0; i < a.length; i++) if (a[i] < 6) n++; return n; };
+
+function expand(st) {                     // все поколения сразу, пока не станет слишком густо
+  const R = [...KINDS].map((k, i) => st.rules[k] != null ? enc(st.rules[k]) : Uint8Array.of(i));
+  const RS = R.map(nseg), out = [enc(st.axiom)];
+  for (let g = 1; g <= MAXGEN; g++) {
+    const p = out[g - 1]; let len = 0, segs = 0;
+    for (let i = 0; i < p.length; i++) { const c = p[i]; if (c < 6) { len += R[c].length; segs += RS[c]; } else len++; }
+    if (segs > SEG_CAP || len > SYM_CAP) { out.capped = true; break; }
+    const o = new Uint8Array(len); let j = 0;
+    for (let i = 0; i < p.length; i++) { const c = p[i]; if (c < 6) { o.set(R[c], j); j += R[c].length; } else o[j++] = c; }
+    if (len === p.length && o.every((v, i) => v === p[i])) break;   // больше ничего не растёт
+    out.push(o);
+  }
+  return out;
+}
+
+function mulberry(a) { return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+function build(sym, st, time) {           // time == null: без ветра
+  const n = nseg(sym), xy = new Float32Array(n * 4), dist = new Uint32Array(n), kind = new Uint8Array(n), tip = new Uint8Array(n);
+  const d = rad(st.angle), jit = st.jitter, w = time == null ? 0 : st.wind, rnd = mulberry(st.seed), stk = [];
+  let x = 0, y = 0, a = 0, ds = 0, dep = 0, si = 0, pend = -1, maxDist = 0, maxDep = 0, x0 = 0, x1 = 0, y0 = 0, y1 = 0;
+  for (let i = 0; i < sym.length; i++) {
+    const c = sym[i];
+    if (c < 6) {
+      let len = 1;
+      if (jit) { a += (rnd() - .5) * jit * .5; len += (rnd() - .5) * jit * .7; }
+      ds++;
+      if (w) a += w * .07 * Math.sin(time * 1.8 - ds * .33 + dep * 1.7);
+      const j = si * 4; xy[j] = x; xy[j + 1] = y;
+      x += Math.sin(a) * len; y -= Math.cos(a) * len;
+      xy[j + 2] = x; xy[j + 3] = y; dist[si] = ds; kind[si] = c; pend = si++;
+      if (ds > maxDist) maxDist = ds;
+      if (x < x0) x0 = x; else if (x > x1) x1 = x;
+      if (y < y0) y0 = y; else if (y > y1) y1 = y;
+    }
+    else if (c === 6) a -= jit ? d * (1 + (rnd() - .5) * jit) : d;
+    else if (c === 7) a += jit ? d * (1 + (rnd() - .5) * jit) : d;
+    else if (c === 8) { stk.push(x, y, a, ds); if (++dep > maxDep) maxDep = dep; pend = -1; }
+    else if (stk.length) { if (pend >= 0) tip[pend] = 1; ds = stk.pop(); a = stk.pop(); y = stk.pop(); x = stk.pop(); dep--; pend = -1; }
+  }
+  if (pend >= 0) tip[pend] = 1;
+  return {n, xy, dist, kind, tip, maxDist, maxDep, box: [x0, y0, x1, y1]};
+}
+
+function fitView(G, W, H, pad) {          // pad: верх, право, низ, лево
+  const [x0, y0, x1, y1] = G.box, w = W - pad[1] - pad[3], h = H - pad[0] - pad[2];
+  const s = Math.min(w / Math.max(x1 - x0, 1e-3), h / Math.max(y1 - y0, 1e-3));
+  return {s, ox: pad[3] + w / 2 - (x0 + x1) / 2 * s, oy: pad[0] + h / 2 - (y0 + y1) / 2 * s};
+}
+
+function lut(P, n) {
+  if (P._lut) return P._lut;
+  const cs = P.stops.map(h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16))), out = [];
+  for (let i = 0; i < n; i++) {
+    const t = i / (n - 1) * (cs.length - 1), a = Math.min(cs.length - 2, t | 0), f = t - a;
+    out.push(`rgb(${cs[a].map((v, j) => Math.round(v + (cs[a + 1][j] - v) * f))})`);
+  }
+  return P._lut = out;
+}
+
+function paint(ctx, W, H, G, st, v, rev, px) {
+  const P = PAL[st.pal];
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  const bg = ctx.createRadialGradient(W / 2, H * .42, 0, W / 2, H / 2, Math.hypot(W, H) * .62);
+  bg.addColorStop(0, P.bg[0]); bg.addColorStop(1, P.bg[1]); ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  const n = G.n; if (!n) return;
+  const NC = 48, NW = 6, L = lut(P, NC), {xy, dist, kind, tip} = G, {s, ox, oy} = v, mode = st.color;
+  const taper = G.maxDep ? st.taper : 0, front = rev >= 1 ? Infinity : rev * G.maxDist;
+  // раскладываем отрезки по корзинам «цвет × толщина», чтобы рисовать каждую одним путём
+  const key = new Uint16Array(n), cnt = new Uint32Array(NC * NW + 1);
+  for (let i = 0; i < n; i++) {
+    const t = dist[i] / G.maxDist;
+    const cb = mode === 'kind' ? kind[i] : Math.min(NC - 1, (mode === 'root' ? t : i / n) * NC | 0);
+    const wc = taper ? Math.round(Math.pow(1 - t, 1.6) * (NW - 1)) : 0;
+    cnt[(key[i] = cb * NW + wc) + 1]++;
+  }
+  for (let k = 0; k < NC * NW; k++) cnt[k + 1] += cnt[k];
+  const ord = new Uint32Array(n), pos = cnt.slice();
+  for (let i = 0; i < n; i++) ord[pos[key[i]]++] = i;
+
+  ctx.lineCap = 'round'; ctx.globalCompositeOperation = P.glow ? 'lighter' : 'source-over';
+  const base = st.width * px, passes = P.glow && n <= 60000 ? [[3, .07], [1, .85]] : [[1, .95]];
+  for (const [wm, al] of passes) {
+    ctx.globalAlpha = al;
+    for (let k = 0; k < NC * NW; k++) {
+      const a = cnt[k], b = cnt[k + 1]; if (a === b) continue;
+      ctx.beginPath();
+      for (let q = a; q < b; q++) {
+        const i = ord[q], j = i * 4; let X = xy[j + 2], Y = xy[j + 3];
+        if (dist[i] > front) { const f = front - dist[i] + 1; if (f <= 0) continue; X = xy[j] + (X - xy[j]) * f; Y = xy[j + 1] + (Y - xy[j + 1]) * f; }
+        ctx.moveTo(xy[j] * s + ox, xy[j + 1] * s + oy); ctx.lineTo(X * s + ox, Y * s + oy);
+      }
+      const cb = k / NW | 0;
+      ctx.strokeStyle = mode === 'kind' ? KC[cb] : L[cb];
+      ctx.lineWidth = base * (1 + taper * 4 * (k % NW) / (NW - 1)) * wm; ctx.stroke();
+    }
+  }
+  if (st.tips) {
+    const leaf = st.tips === 2, r = leaf ? Math.max(2.5 * px, Math.min(s * .55, 9 * px)) : base * .7 + .8 * px;
+    ctx.beginPath();
+    for (let i = 0; i < n; i++) if (tip[i] && dist[i] <= front) {
+      const j = i * 4, X = xy[j + 2] * s + ox, Y = xy[j + 3] * s + oy;
+      if (leaf) {
+        const a = Math.atan2(xy[j + 3] - xy[j + 1], xy[j + 2] - xy[j]), c = Math.cos(a) * r, q = Math.sin(a) * r;
+        ctx.moveTo(X + 2 * c, Y + 2 * q); ctx.ellipse(X + c, Y + q, r, r * .42, a, 0, 7);
+      } else { ctx.moveTo(X + r, Y); ctx.arc(X, Y, r, 0, 7); }
+    }
+    ctx.fillStyle = leaf ? P.leaf : P.tip; ctx.globalAlpha = leaf ? .8 : .95; ctx.fill();
+    if (P.glow && !leaf) { ctx.globalAlpha = .1; ctx.lineWidth = r * 2.4; ctx.strokeStyle = P.tip; ctx.stroke(); }
+  }
+}
+
+/* ——— сцена ——— */
+const cv = $('#cv'), ctx = cv.getContext('2d');
+let gens = [], G0 = null, raf = 0, anim = null;
+const user = {z: 1, x: 0, y: 0};
+function rebuild() {
+  gens = expand(S);
+  if (S.gen > gens.length - 1) S.gen = gens.length - 1;
+  G0 = build(gens[S.gen], S, null);
+  request();
+}
+function request() { if (!raf) raf = requestAnimationFrame(frame); }
+function frame(now) {
+  raf = 0;
+  const W = cv.width, H = cv.height; if (!W || !H) return;
+  const dpr = W / cv.clientWidth;
+  const windy = S.wind > 0 && G0.n <= WIND_CAP && !still;
+  const G = windy ? build(gens[S.gen], S, now / 1000) : G0;
+  const f = fitView(G0, W, H, [78 * dpr, 40 * dpr, 100 * dpr, 40 * dpr]);   // вписываем по безветренной форме, чтобы кадр не дрожал
+  const v = {s: f.s * user.z, ox: (f.ox - W / 2) * user.z + W / 2 + user.x * dpr, oy: (f.oy - H / 2) * user.z + H / 2 + user.y * dpr};
+  let rev = 1;
+  if (anim) { const p = (now - anim.t0) / anim.dur; if (p >= 1) anim = null; else rev = p * (2 - p); }
+  paint(ctx, W, H, G, S, v, rev, dpr);
+  if (windy || anim) request();
+}
+function grow(force) {
+  if (still && !force) return;
+  anim = {t0: performance.now(), dur: Math.min(2600, 900 + G0.maxDist * 14)}; request();
+}
+new ResizeObserver(() => {
+  const d = Math.min(2, devicePixelRatio || 1);
+  cv.width = cv.clientWidth * d; cv.height = cv.clientHeight * d; request();
+}).observe(cv);
+
+cv.addEventListener('wheel', e => {
+  e.preventDefault();
+  const r = cv.getBoundingClientRect(), mx = e.clientX - r.left - r.width / 2, my = e.clientY - r.top - r.height / 2;
+  const z = Math.min(80, Math.max(.3, user.z * Math.exp(-e.deltaY * .0015))), f = z / user.z;
+  user.x = mx - (mx - user.x) * f; user.y = my - (my - user.y) * f; user.z = z; request();
+}, {passive: false});
+// ponytail: панорама одним пальцем, без щипка; добавить щипок, если понадобится зум на телефоне
+cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); cv._p = [e.clientX, e.clientY]; });
+cv.addEventListener('pointermove', e => { if (!cv._p) return; user.x += e.clientX - cv._p[0]; user.y += e.clientY - cv._p[1]; cv._p = [e.clientX, e.clientY]; request(); });
+cv.addEventListener('pointerup', () => cv._p = null);
+cv.addEventListener('pointercancel', () => cv._p = null);
+cv.addEventListener('dblclick', resetView);
+function resetView() { user.z = 1; user.x = user.y = 0; request(); }
+
+/* ——— дерево правила: строка ⇄ рисунок ——— */
+const T = n => (n > 0 ? '+' : '-').repeat(Math.abs(n));
+function parse(s) {
+  const root = {kids: [], lvl: 0, exit: 0, x: 0, y: 0, a: 0}, stk = [];
+  let node = root, turn = 0;
+  for (const c of s) {
+    if (c === '+') turn++;
+    else if (c === '-') turn--;
+    else if (c === '[') stk.push(node, turn);
+    else if (c === ']') { if (stk.length) { turn = stk.pop(); node = stk.pop(); } }
+    else { const seg = {k: c, t: turn, kids: [], lvl: stk.length, br: stk.length > node.lvl}; node.kids.push(seg); node = seg; turn = 0; }
+  }
+  if (!stk.length) root.exit = turn;
+  return root;
+}
+function ser(n) {
+  let s = '', m;
+  for (const c of n.kids) { if (c.br) s += '[' + T(c.t) + c.k + ser(c) + ']'; else m = c; }
+  return m ? s + T(m.t) + m.k + ser(m) : s;
+}
+const serTree = t => ser(t) + T(t.exit);
+function layout(tr, d) {
+  const segs = []; let x0 = 0, x1 = 0, y0 = 0, y1 = 0;
+  (function rec(node) {
+    for (const c of node.kids) {
+      c.par = node; c.a = node.a - c.t * d; c.x = node.x + Math.sin(c.a); c.y = node.y - Math.cos(c.a);
+      x0 = Math.min(x0, c.x); x1 = Math.max(x1, c.x); y0 = Math.min(y0, c.y); y1 = Math.max(y1, c.y);
+      segs.push(c); rec(c);
+    }
+  })(tr);
+  let tip = tr;
+  for (let m; (m = tip.kids.find(c => !c.br));) tip = m;
+  return {segs, tip, box: [x0, y0, x1, y1]};
+}
+
+/* ——— редактор правила ——— */
+const ed = $('#ed');
+let edKey = 'A', brush = 'A', sel = null, tree = null, treeSrc = null, treeKey = null, drag = null, edSegs = [], edTip = null, edView = null;
+const curStr = () => edKey === '@' ? S.axiom : S.rules[edKey];
+function getTree() {
+  const s = curStr();
+  if (treeKey !== edKey || treeSrc !== s) { tree = parse(s); treeSrc = s; treeKey = edKey; sel = null; }
+  return tree;
+}
+function commitTree(commit) {
+  const s = serTree(tree); treeSrc = s;
+  if (edKey === '@') S.axiom = s; else S.rules[edKey] = s;
+  change(commit);
+}
+const f3 = n => +n.toFixed(3);
+function renderEd() {
+  const tr = getTree(), d = rad(S.angle), L = layout(tr, d), isRule = edKey !== '@';
+  edSegs = L.segs; edTip = L.tip;
+  if (!drag) {
+    let [x0, y0, x1, y1] = L.box; if (isRule) y0 = Math.min(y0, -1);
+    const size = Math.max(x1 - x0, y1 - y0) + 2.7;
+    edView = {x: (x0 + x1) / 2 - size / 2, y: (y0 + y1) / 2 - size / 2, size};
+  }
+  const u = edView.size / (ed.clientWidth || 330);    // единиц рисунка в одном пикселе
+  const ln = (cls, c, extra = '') => `<line class="${cls}" x1="${f3(c.par.x)}" y1="${f3(c.par.y)}" x2="${f3(c.x)}" y2="${f3(c.y)}" ${extra}/>`;
+  let h = `<line class="ground" x1="-.8" y1="0" x2=".8" y2="0"/>`;
+  if (isRule) h += `<line class="ghost" x1="0" y1="0" x2="0" y2="-1" stroke="${KCOL[edKey]}"/>`;
+  if (drag && drag.type === 'grow') {
+    const n = drag.node, K = Math.floor(Math.PI / d + 1e-6);
+    for (let k = -K; k <= K; k++) {
+      const a = n.a - k * d, x = f3(n.x + Math.sin(a)), y = f3(n.y - Math.cos(a));
+      h += k === drag.k ? `<line class="pre" x1="${f3(n.x)}" y1="${f3(n.y)}" x2="${x}" y2="${y}" stroke="${KCOL[brush]}"/>`
+                        : `<circle class="spoke" cx="${x}" cy="${y}" r="${f3(2.2 * u)}"/>`;
+    }
+  }
+  for (const c of L.segs) { if (c === sel) h += ln('selring', c); h += ln('seg', c, `stroke="${KCOL[c.k]}"`); }
+  L.segs.forEach((c, i) => h += ln('hit', c, `data-seg="${i}"`));
+  if (isRule && L.segs.length) {
+    const t = L.tip, a = t.a - tr.exit * d, ex = t.x + Math.sin(a) * .5, ey = t.y - Math.cos(a) * .5;
+    const wing = w => `${f3(ex - Math.sin(a + w) * .17)} ${f3(ey + Math.cos(a + w) * .17)}`;
+    h += `<path class="exit" d="M${f3(t.x)} ${f3(t.y)}L${f3(ex)} ${f3(ey)}M${wing(.55)}L${f3(ex)} ${f3(ey)}L${wing(-.55)}"/>`
+       + `<circle class="xhit" data-exit="1" cx="${f3(ex)}" cy="${f3(ey)}" r="${f3(13 * u)}"><title>Куда рисунок продолжится</title></circle>`;
+  }
+  const node = (i, x, y, r) => `<circle class="nhit" data-node="${i}" cx="${f3(x)}" cy="${f3(y)}" r="${f3(12 * u)}"/><circle class="node" cx="${f3(x)}" cy="${f3(y)}" r="${f3(r * u)}"/>`;
+  h += node(-1, 0, 0, 5.5);
+  L.segs.forEach((c, i) => h += node(i, c.x, c.y, 4.2));
+  ed.setAttribute('viewBox', `${f3(edView.x)} ${f3(edView.y)} ${f3(edView.size)} ${f3(edView.size)}`);
+  ed.innerHTML = h;
+
+  const s = curStr();
+  $('#edHint').textContent = !L.segs.length ? (isRule ? `Пусто: отрезок ${edKey} просто исчезает. Потяните от точки, чтобы нарисовать.` : 'Пусто. Потяните от точки, чтобы нарисовать затравку.')
+    : s === edKey ? `Сейчас ${edKey} остаётся собой. Потяните от кружка, и он начнёт расти.` : '';
+  $('#edTitle').innerHTML = isRule
+    ? `Каждый шаг отрезок <b class="k" style="--kc:${KCOL[edKey]}">${edKey}</b> превращается в такой рисунок.` + (Object.keys(S.rules).length > 1 ? ` <button class="link" data-act="rmkind">Убрать этот вид</button>` : '')
+    : 'Затравка: с этого рисунка всё начинается.';
+}
+function toUnits(e) {
+  const r = ed.getBoundingClientRect();
+  return [edView.x + (e.clientX - r.left) / r.width * edView.size, edView.y + (e.clientY - r.top) / r.height * edView.size];
+}
+function snapTurn(h, x, y, px, py) {      // ближайший разрешённый поворот: целое число углов
+  const d = rad(S.angle), ang = Math.atan2(px - x, y - py), K = Math.floor(Math.PI / d + 1e-6);
+  let best = 0, bd = 9;
+  for (let k = -K; k <= K; k++) { const df = Math.abs(Math.atan2(Math.sin(ang - h + k * d), Math.cos(ang - h + k * d))); if (df < bd - 1e-9) { bd = df; best = k; } }
+  return best;
+}
+ed.addEventListener('pointerdown', e => {
+  const t = e.target.dataset;
+  if (t.node != null) drag = {type: 'grow', node: +t.node < 0 ? tree : edSegs[+t.node], k: null};
+  else if (t.seg != null) drag = {type: 'rot', seg: edSegs[+t.seg], moved: false, sx: e.clientX, sy: e.clientY};
+  else if (t.exit) drag = {type: 'exit'};
+  else { if (sel) { sel = null; renderEd(); renderChips(); } return; }
+  ed.setPointerCapture(e.pointerId); e.preventDefault();
+});
+ed.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const [px, py] = toUnits(e);
+  if (drag.type === 'grow') {
+    const n = drag.node;
+    drag.k = Math.hypot(px - n.x, py - n.y) > .35 ? snapTurn(n.a, n.x, n.y, px, py) : null;
+    renderEd();
+  } else if (drag.type === 'rot') {
+    if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 5) return;
+    drag.moved = true;
+    const c = drag.seg, k = snapTurn(c.par.a, c.par.x, c.par.y, px, py);
+    if (k !== c.t) { c.t = k; commitTree(false); }
+  } else {
+    const k = snapTurn(edTip.a, edTip.x, edTip.y, px, py);
+    if (k !== tree.exit) { tree.exit = k; commitTree(false); }
+  }
+});
+function edUp() {
+  if (!drag) return;
+  const d = drag; drag = null;
+  if (d.type === 'grow') {
+    if (d.k == null) return renderEd();
+    const c = {k: brush, t: d.k, kids: [], br: d.node.kids.some(c => !c.br)};   // первое продолжение ведёт дальше, остальные становятся ветками
+    d.node.kids.push(c); commitTree(true);
+  } else if (d.type === 'rot' && !d.moved) {
+    sel = sel === d.seg ? null : d.seg; if (sel) brush = sel.k;
+    renderEd(); renderChips();
+  } else commitTree(true);
+}
+ed.addEventListener('pointerup', edUp);
+ed.addEventListener('pointercancel', edUp);
+
+function delSel() { sel.par.kids.splice(sel.par.kids.indexOf(sel), 1); sel = null; commitTree(true); }
+function makeTrunk(seg) { for (let c = seg; c.par; c = c.par) for (const o of c.par.kids) o.br = o !== c; commitTree(true); }
+function onTrunk(seg) { for (let n = tree, m; (m = n.kids.find(c => !c.br)); n = m) if (m === seg) return true; return false; }
+function addKind(open) {
+  const k = [...KINDS].find(k => !(k in S.rules)); if (!k) return toast('Больше шести видов не бывает');
+  S.rules[k] = k; brush = k;
+  if (open) { edKey = k; sel = null; } else if (sel) { sel.k = k; return commitTree(true); }
+  change(true);
+}
+function removeKind(k) {
+  delete S.rules[k]; S.axiom = S.axiom.replaceAll(k, '');
+  for (const r in S.rules) S.rules[r] = S.rules[r].replaceAll(k, '');
+  edKey = '@'; change(true);
+}
+
+/* ——— интерфейс ——— */
+function thumb(s) {
+  const L = layout(parse(s), rad(S.angle)), [x0, y0, x1, y1] = L.box, sz = Math.max(x1 - x0, y1 - y0, 1) + .7;
+  return `<svg viewBox="${f3((x0 + x1) / 2 - sz / 2)} ${f3((y0 + y1) / 2 - sz / 2)} ${f3(sz)} ${f3(sz)}" aria-hidden="true">`
+    + L.segs.map(c => `<line x1="${f3(c.par.x)}" y1="${f3(c.par.y)}" x2="${f3(c.x)}" y2="${f3(c.y)}" stroke="${KCOL[c.k]}"/>`).join('') + '</svg>';
+}
+function renderTabs() {
+  const keys = Object.keys(S.rules);
+  $('#tabs').innerHTML = [['@', 'старт', S.axiom], ...keys.map(k => [k, k, S.rules[k]])].map(([k, label, s]) =>
+    `<button class="tab${k === edKey ? ' on' : ''}" data-k="${k}" style="--kc:${KCOL[k] || 'var(--ink)'}" title="${k === '@' ? 'Затравка' : 'Правило для отрезка ' + k}">${thumb(s)}<span>${label}</span></button>`).join('')
+    + (keys.length < 6 ? `<button class="tab add" data-k="+" title="Новый вид отрезка">+</button>` : '');
+}
+function renderChips() {
+  const keys = Object.keys(S.rules), cur = sel ? sel.k : brush;
+  $('#chips').innerHTML = `<span class="lbl">${sel ? 'Отрезок' : 'Кисть'}</span>`
+    + keys.map(k => `<button class="chip${k === cur ? ' on' : ''}" data-k="${k}" style="--kc:${KCOL[k]}" aria-label="Вид ${k}">${k}</button>`).join('')
+    + (keys.length < 6 ? `<button class="chip add" data-k="+" title="Новый вид отрезка">+</button>` : '')
+    + (sel ? `<span class="sp"></span>` + (edKey !== '@' && !onTrunk(sel) ? `<button class="mini" data-act="trunk" title="Рисунок продолжится с конца этой ветки">Продолжать отсюда</button>` : '')
+           + `<button class="mini" data-act="del" title="Delete">Удалить</button>` : '');
+}
+function renderCode() {
+  const box = $('#codeRows'), keys = ['@', ...Object.keys(S.rules)].join('');
+  if (box.dataset.keys !== keys) {
+    const a = typing, fk = a && box.contains(a) && a.dataset.k, fv = a && a.value, fp = a && a.selectionStart;
+    box.dataset.keys = keys;
+    box.innerHTML = [...keys].map(k => `<label><span style="--kc:${KCOL[k] || 'var(--ink)'}">${k === '@' ? 'старт' : k + ' →'}</span><input data-k="${k}" spellcheck="false" autocomplete="off" maxlength="200" aria-label="${k === '@' ? 'Затравка' : 'Правило ' + k}"></label>`).join('');
+    if (fk) { const i = box.querySelector(`[data-k="${fk}"]`); if (i) { i.value = fv; i.focus(); i.setSelectionRange(fp, fp); typing = i; } }
+  }
+  for (const i of box.querySelectorAll('input')) if (i !== typing) i.value = i.dataset.k === '@' ? S.axiom : S.rules[i.dataset.k];
+}
+const plural = (n, a, b, c) => { const m = n % 100, k = n % 10; return m > 10 && m < 20 ? c : k === 1 ? a : k >= 2 && k <= 4 ? b : c; };
+function renderScrub() {
+  $('#pips').innerHTML = gens.map((_, g) => `<button class="pip${g === S.gen ? ' on' : g < S.gen ? ' past' : ''}" data-g="${g}" aria-label="Шаг ${g}"></button>`).join('');
+  $('#info').textContent = `Шаг ${S.gen}, ${G0.n.toLocaleString('ru')} ${plural(G0.n, 'отрезок', 'отрезка', 'отрезков')}`
+    + (gens.capped && S.gen === gens.length - 1 ? '. Дальше слишком густо' : '');
+}
+const dial = $('#dial');
+function renderCtl() {
+  for (const i of document.querySelectorAll('[data-key]')) if (i !== typing) i.value = S[i.dataset.key];
+  for (const b of document.querySelectorAll('.pick button')) b.classList.toggle('on', String(S[b.parentNode.dataset.set]) === b.dataset.val);
+  for (const b of document.querySelectorAll('.pal')) b.classList.toggle('on', b.dataset.p === S.pal);
+  const a = rad(Math.min(S.angle, 179.5)), R = 44, x = f3(Math.sin(a) * R), y = f3(-Math.cos(a) * R);
+  dial.setAttribute('aria-valuenow', S.angle);
+  dial.innerHTML = `<circle class="track" r="${R}"/><path class="arc" d="M${-x} ${y}A${R} ${R} 0 ${S.angle > 90 ? 1 : 0} 1 ${x} ${y}"/>`
+    + `<line class="arm" y2="44"/><line class="arm" x2="${-x}" y2="${y}"/><line class="arm" x2="${x}" y2="${y}"/>`
+    + `<circle class="knob" cx="${-x}" cy="${y}" r="6.5"/><circle class="knob" cx="${x}" cy="${y}" r="6.5"/>`;
+}
+function theme() {
+  const P = PAL[S.pal], st = document.body.style;
+  document.body.dataset.ui = P.light ? 'light' : 'dark';
+  st.setProperty('--page', P.bg[1]); st.setProperty('--accent', P.accent); st.setProperty('--on-accent', P.on || '#1b2430');
+}
+function sync() { theme(); renderTabs(); renderEd(); renderChips(); renderCode(); renderScrub(); renderCtl(); }
+
+const hist = []; let hashT, typing = null;   // typing: поле, в которое прямо сейчас печатают, его значение не трогаем
+function change(commit) {
+  S.angle = num(S.angle, 1, 180, 25);
+  for (const c of S.axiom + Object.values(S.rules).join('')) if (c >= 'A' && c <= 'F' && !(c in S.rules)) S.rules[c] = c;
+  if (!Object.keys(S.rules).length) S.rules.A = 'A';
+  S.rules = Object.fromEntries(Object.keys(S.rules).sort().map(k => [k, S.rules[k]]));
+  if (edKey !== '@' && !(edKey in S.rules)) edKey = '@';
+  if (!(brush in S.rules)) brush = Object.keys(S.rules)[0];
+  rebuild(); sync();
+  if (commit) { const j = JSON.stringify(S); if (hist[hist.length - 1] !== j) { hist.push(j); if (hist.length > 200) hist.shift(); } }
+  clearTimeout(hashT); hashT = setTimeout(() => history.replaceState(null, '', '#' + btoa(JSON.stringify(S))), 300);
+}
+function undo() {
+  if (hist.length < 2) return toast('Отменять нечего');
+  hist.pop(); S = clean(JSON.parse(hist[hist.length - 1])); change(false);
+}
+function load(o) { S = clean({...DEF, ...o}); edKey = 'A'; brush = 'A'; sel = null; resetView(); change(true); grow(); }
+function setGen(g) { g = Math.min(gens.length - 1, Math.max(0, g)); if (g !== S.gen) { S.gen = g; change(true); } }
+let toastT;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 1800); }
+
+function surprise() {
+  const R = Math.random, pick = a => a[R() * a.length | 0];
+  let o;
+  if (R() < .6) {                         // растение
+    const twig = () => { const s = pick([1, 1, 2, -1, -1, -2]); return '[' + T(s) + 'A' + (R() < .35 ? 'A' : '') + (R() < .3 ? '[' + T(-s) + 'A]' : '') + ']'; };
+    let r = '';
+    for (let i = 1 + (R() * 3 | 0); i--;) { r += R() < .5 ? 'B' : 'A'; r += twig(); if (R() < .6) r += twig(); }
+    r += pick(['A', '+A', '-A', '']);
+    o = {rules: r.includes('B') ? {A: r, B: pick(['BB', 'BB', 'B'])} : {A: r}, angle: Math.round(14 + R() * 24), jitter: R() * .5, wind: .5,
+         taper: .6 + R() * .4, tips: pick([0, 1, 2, 2]), color: 'root', pal: pick(['moss', 'sakura', 'lumen', 'herbarium', 'ember']), width: 1.2};
+  } else {                                // кривая: повороты в сумме дают ноль, как у настоящих фракталов
+    const ang = pick([90, 60, 45, 72, 120, 36, 30]), lim = Math.max(1, Math.floor(180 / ang) - 1), sides = 360 / ang;
+    let t;
+    do t = Array.from({length: 2 + (R() * 4 | 0)}, () => (R() * (2 * lim + 1) | 0) - lim); while (t.reduce((a, b) => a + b, 0) || t.every(v => !v));
+    o = {axiom: sides <= 6 && R() < .4 ? 'A+'.repeat(sides) : 'A', rules: {A: 'A' + t.map(v => T(v) + 'A').join('')}, angle: ang, pal: pick(Object.keys(PAL)), width: 1.5};
+  }
+  o = {...DEF, ...o, seed: R() * 1e9 | 0};
+  const gs = expand(o), limit = o.rules.B || o.tips ? 8000 : 14000;
+  o.gen = Math.max(2, gs.findLastIndex(g => nseg(g) <= limit));
+  load(o);
+}
+
+/* ——— события ——— */
+$('#tabs').addEventListener('click', e => {
+  const b = e.target.closest('.tab'); if (!b) return;
+  if (b.dataset.k === '+') return addKind(true);
+  edKey = b.dataset.k; sel = null; sync();
+});
+$('#edTitle').addEventListener('click', e => { if (e.target.dataset.act === 'rmkind') removeKind(edKey); });
+$('#chips').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.act === 'del') return delSel();
+  if (b.dataset.act === 'trunk') return makeTrunk(sel);
+  if (b.dataset.k === '+') return addKind(false);
+  brush = b.dataset.k;
+  if (sel) { sel.k = brush; commitTree(true); } else renderChips();
+});
+$('#codeRows').addEventListener('input', e => {
+  const k = e.target.dataset.k, v = str(e.target.value.toUpperCase());
+  if (k === '@') S.axiom = v; else S.rules[k] = v;
+  typing = e.target; change(false); typing = null;
+});
+$('#codeRows').addEventListener('change', () => change(true));
+for (const i of document.querySelectorAll('[data-key]')) {
+  i.addEventListener('input', () => { S[i.dataset.key] = +i.value; typing = i; change(false); typing = null; });
+  i.addEventListener('change', () => change(true));
+}
+for (const p of document.querySelectorAll('.pick')) p.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  S[p.dataset.set] = p.dataset.set === 'tips' ? +b.dataset.val : b.dataset.val; change(true);
+});
+$('#pals').innerHTML = Object.entries(PAL).map(([k, P]) => `<button class="pal" data-p="${k}"><i style="background:linear-gradient(135deg,${P.bg[0]} 0 34%,${P.stops.join(',')})"></i>${P.name}</button>`).join('');
+$('#pals').addEventListener('click', e => { const b = e.target.closest('.pal'); if (b) { S.pal = b.dataset.p; change(true); } });
+$('#reseed').addEventListener('click', e => { e.preventDefault(); S.seed = Math.random() * 1e9 | 0; if (!S.jitter) S.jitter = .3; change(true); });
+
+const NICE = [15, 20, 22.5, 25.7, 30, 36, 45, 60, 72, 90, 108, 120, 135, 144, 150, 180];
+function dialAt(e) {
+  const r = dial.getBoundingClientRect(), x = -60 + (e.clientX - r.left) / r.width * 120, y = -62 + (e.clientY - r.top) / r.height * 112;
+  let v = Math.atan2(Math.abs(x), -y) * 180 / Math.PI;
+  const near = e.shiftKey ? null : NICE.find(n => Math.abs(n - v) < 1.3);     // с Shift без примагничивания
+  S.angle = near ?? Math.round(v * 2) / 2; change(false);
+}
+dial.addEventListener('pointerdown', e => { dial.setPointerCapture(e.pointerId); dial._d = 1; dialAt(e); });
+dial.addEventListener('pointermove', e => { if (dial._d) dialAt(e); });
+dial.addEventListener('pointerup', () => { dial._d = 0; change(true); });
+dial.addEventListener('keydown', e => {
+  const s = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : 0; if (!s) return;
+  e.preventDefault(); e.stopPropagation(); S.angle = f3(S.angle + s * (e.shiftKey ? .1 : 1)); change(true);
+});
+
+$('#pips').addEventListener('click', e => { const b = e.target.closest('.pip'); if (b) setGen(+b.dataset.g); });
+$('#gPrev').addEventListener('click', () => setGen(S.gen - 1));
+$('#gNext').addEventListener('click', () => { if (S.gen === gens.length - 1 && gens.capped) toast('Дальше слишком густо'); setGen(S.gen + 1); });
+$('#bSurprise').addEventListener('click', surprise);
+$('#bGrow').addEventListener('click', () => grow(true));
+$('#bUndo').addEventListener('click', undo);
+$('#bPng').addEventListener('click', () => cv.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'rostok.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }));
+$('#bLink').addEventListener('click', async () => {
+  history.replaceState(null, '', '#' + btoa(JSON.stringify(S)));
+  try { await navigator.clipboard.writeText(location.href); toast('Ссылка скопирована'); } catch { toast('Ссылка в адресной строке'); }
+});
+addEventListener('keydown', e => {
+  if (e.target.matches?.('input')) return;
+  if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') { e.preventDefault(); undo(); }
+  else if ((e.key === 'Delete' || e.key === 'Backspace') && sel) { e.preventDefault(); delSel(); }
+  else if (e.key === 'ArrowRight') setGen(S.gen + 1);
+  else if (e.key === 'ArrowLeft') setGen(S.gen - 1);
+});
+
+$('#gallery').innerHTML = PRESETS.map((p, i) => `<button class="card" data-i="${i}"><canvas width="232" height="160"></canvas><span>${p.name}</span></button>`).join('');
+$('#gallery').addEventListener('click', e => { const b = e.target.closest('.card'); if (b) load(PRESETS[+b.dataset.i]); });
+setTimeout(() => document.querySelectorAll('.card canvas').forEach((c, i) => {
+  const st = clean({...DEF, ...PRESETS[i]}), gs = expand(st), g = build(gs[Math.min(st.gen, gs.length - 1)], st, null);
+  paint(c.getContext('2d'), 232, 160, g, {...st, tips: 0}, fitView(g, 232, 160, [14, 14, 14, 14]), 1, .8);
+}));
+
+change(true);
+grow();
+
+// самопроверка: откройте страницу с ?test
+if (location.search.includes('test')) {
+  let ok = true;
+  for (const p of PRESETS) for (const r of [p.axiom || 'A', ...Object.values(p.rules)]) {
+    const canon = serTree(parse(r)), st = {...DEF, angle: p.angle};
+    const a = build(enc(r), st, null), b = build(enc(canon), st, null);
+    const same = serTree(parse(canon)) === canon && a.n === b.n && a.xy.every((v, i) => Math.abs(v - b.xy[i]) < 1e-3);
+    console.assert(same, 'рисунок правила не совпал с текстом', p.name, r, canon); ok &&= same;
+  }
+  console.log(ok ? 'TEST OK' : 'TEST FAILED'); document.title = ok ? 'TEST OK' : 'TEST FAILED';
+}
+</script>
+</body>
+</html>
